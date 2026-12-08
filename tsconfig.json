@@ -10,5 +10,6 @@
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  "exclude": ["src/servidor"]
 }
