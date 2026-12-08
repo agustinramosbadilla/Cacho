@@ -2,15 +2,17 @@
 // Usa la WebSocket Hibernation API: sin actividad, el objeto se descarga de memoria y no consume duración.
 import { DurableObject } from 'cloudflare:workers';
 import {
-  CONFIG_DEFAULT, type Config, ErrorJuego, type Partida, accionPorTiempo, aplicarAccion, crearPartida,
-  eliminarJugador, jugadaAutomatica, normalizarConfig, rngCripto, saltarTurno, siguienteRonda, vistaPara,
+  CONFIG_DEFAULT, type Config, ErrorJuego, NIVELES_BOT, type NivelBot, type Partida, accionPorTiempo,
+  aplicarAccion, crearPartida, eliminarJugador, jugadaAutomatica, jugadaBot, normalizarConfig, rngCripto,
+  saltarTurno, siguienteRonda, vistaPara,
 } from '../motor';
-import type { EstadoSalaPublico, MsgCliente, MsgServidor } from '../compartido/protocolo';
+import { EMOTES, type EstadoSalaPublico, type MsgCliente, type MsgServidor } from '../compartido/protocolo';
 import type { Env } from './worker';
 
 const N_ASIENTOS = 6;
 const MIN_JUGADORES = 3;
 const INACTIVIDAD_MS = 6 * 3600_000; // sala sin actividad → se borra
+const NOMBRES_BOT = ['Tío Lucho', 'La Meche', 'Don Pancho', 'Cachito', 'El Rucio', 'La Chabela', 'Doña Juana', 'El Flaco'];
 
 interface Miembro {
   id: string; // id público (el token nunca sale del servidor)
@@ -18,6 +20,7 @@ interface Miembro {
   apodo: string;
   visible: boolean;
   desde: number | null; // desconectado desde (null = conectado)
+  bot?: NivelBot;
 }
 
 interface EstadoSala {
@@ -36,6 +39,8 @@ const tokenValido = (t: unknown): t is string => typeof t === 'string' && /^[\w-
 
 export class Sala extends DurableObject<Env> {
   s: EstadoSala | null = null;
+  ultimoEmote = new Map<string, number>(); // token → hora (límite: 1 cada 1,5 s)
+  ultimaResolucion = -1; // versión de la última revelación comentada por los bots
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -177,6 +182,26 @@ export class Sala extends DurableObject<Env> {
         s.partida = aplicarAccion(p, yo.id, m.accion);
         return true;
       }
+      case 'agregarBot': {
+        if (!esAnfitrion) throw err('Solo el anfitrión puede agregar bots');
+        if (enCurso) throw err('Los bots se agregan antes de la partida');
+        const i = m.asiento;
+        if (!Number.isInteger(i) || i < 0 || i >= N_ASIENTOS || s.asientos[i]) throw err('Ese asiento no está libre');
+        if (!NIVELES_BOT.includes(m.nivel)) throw err('Nivel inválido');
+        const usados = new Set(s.asientos.map((a) => a?.apodo));
+        const apodo = NOMBRES_BOT.find((x) => !usados.has(x)) ?? `Bot ${i + 1}`;
+        s.asientos[i] = { id: crypto.randomUUID().slice(0, 8), token: `bot-${crypto.randomUUID()}`, apodo, visible: true, desde: null, bot: m.nivel };
+        return true;
+      }
+      case 'emote': {
+        const i = this.asientoDe(token);
+        if (i < 0 || !Number.isInteger(m.e) || m.e < 0 || m.e >= EMOTES.length) return false;
+        const ahora = Date.now();
+        if (ahora - (this.ultimoEmote.get(token) ?? 0) < 1500) return false;
+        this.ultimoEmote.set(token, ahora);
+        for (const w of this.ctx.getWebSockets()) this.enviar(w, { t: 'emote', asiento: i, e: m.e });
+        return false; // no cambia el estado: no se guarda ni se reenvía el estado completo
+      }
       default:
         throw err('Mensaje desconocido');
     }
@@ -201,7 +226,8 @@ export class Sala extends DurableObject<Env> {
         s.partida = siguienteRonda(p, rngCripto);
         cambio = true;
       } else if (p?.fase === 'apostando' && pl.auto && ahora >= pl.auto) {
-        s.partida = aplicarAccion(p, p.turno, jugadaAutomatica(p, p.turno));
+        const bot = this.miembroPorId(p.turno)?.bot;
+        s.partida = aplicarAccion(p, p.turno, bot ? jugadaBot(p, p.turno, bot, rngCripto) : jugadaAutomatica(p, p.turno));
         cambio = true;
       } else if (p?.fase === 'apostando' && pl.turno && ahora >= pl.turno) {
         const a = accionPorTiempo(p);
@@ -234,7 +260,8 @@ export class Sala extends DurableObject<Env> {
       // Al terminar la partida, la reserva de asiento de los desconectados corre desde ahora.
       if (p.fase === 'terminada') for (const a of s.asientos) if (a?.desde) a.desde = ahora;
     }
-    if (p.fase === 'apostando' && this.ausente(p.turno)) pl.auto ??= ahora + this.graciaMs;
+    if (p.fase === 'apostando' && this.miembroPorId(p.turno)?.bot) pl.auto ??= ahora + 1200 + rngCripto(1300); // "piensa"
+    else if (p.fase === 'apostando' && this.ausente(p.turno)) pl.auto ??= ahora + this.graciaMs;
     else pl.auto = null;
   }
 
@@ -253,6 +280,22 @@ export class Sala extends DurableObject<Env> {
     if (actividad) this.s!.actividad = Date.now();
     await this.guardarYProgramar();
     for (const w of this.ctx.getWebSockets()) this.enviarEstado(w);
+    this.reaccionBots();
+  }
+
+  /** Los bots a veces reaccionan con un emote a la revelación. */
+  private reaccionBots() {
+    const p = this.s!.partida, r = p?.resolucion;
+    if (!p || !r || p.version === this.ultimaResolucion) return;
+    this.ultimaResolucion = p.version;
+    const emitir = (id: string, opciones: number[]) => {
+      const i = this.s!.asientos.findIndex((a) => a?.id === id && a.bot);
+      if (i < 0 || rngCripto(10) >= 4) return; // 40 %
+      const e = opciones[rngCripto(opciones.length)];
+      for (const w of this.ctx.getWebSockets()) this.enviar(w, { t: 'emote', asiento: i, e });
+    };
+    if (r.delta === -1) emitir(r.afectado, [3, 4, 10]); // 😱 🙄 ¡Nooo!
+    if (r.afectado !== r.actor) emitir(r.actor, [0, 1]); // 😂 😎
   }
 
   // ---------- asientos y anfitrión ----------
@@ -263,7 +306,7 @@ export class Sala extends DurableObject<Env> {
 
   private ausente(id: string) {
     const m = this.miembroPorId(id);
-    return !m || m.desde !== null || !m.visible;
+    return !m || (!m.bot && (m.desde !== null || !m.visible));
   }
 
   /** Libera un asiento. Si había partida en curso, el jugador queda eliminado. */
@@ -281,7 +324,7 @@ export class Sala extends DurableObject<Env> {
     const s = this.s!;
     for (let k = 1; k <= N_ASIENTOS; k++) {
       const a = s.asientos[(desde + k + N_ASIENTOS) % N_ASIENTOS];
-      if (a) { s.anfitrion = a.token; return; }
+      if (a && !a.bot) { s.anfitrion = a.token; return; }
     }
   }
 
@@ -316,7 +359,8 @@ export class Sala extends DurableObject<Env> {
       yo: { id: yo?.id ?? null, asiento: yo ? this.asientoDe(token) : null, anfitrion: token === s.anfitrion },
       config: s.config,
       asientos: s.asientos.map((a) => a && {
-        id: a.id, apodo: a.apodo, conectado: a.desde === null, ausente: a.desde !== null || !a.visible,
+        id: a.id, apodo: a.apodo, conectado: a.desde === null, ausente: !a.bot && (a.desde !== null || !a.visible),
+        bot: a.bot ?? null,
       }),
       anfitrion: (() => { const i = this.asientoDe(s.anfitrion); return i >= 0 ? i : null; })(),
       espectadores: [...conectados].filter((t) => t && !this.miembro(t)).length,

@@ -1,12 +1,13 @@
 // Jugada automática para quien se desconecta o sale de la pantalla.
 // Heurística simple basada en la esperanza de dados, usando solo lo que ese jugador puede ver.
 import {
-  type Accion, type Partida, type Pinta, PINTAS, contar, dadosEnMesa, errorDudar, esComodin,
-  minimosPorPinta, apuestaMinima,
+  type Accion, type Partida, type Pinta, PINTAS, contar, dadosEnMesa, errorDudar, errorPasar, esComodin,
+  esperandoModo, jugadaPaso, minimosPorPinta, apuestaMinima,
 } from './partida';
 import { dadosVisiblesPara } from './vista';
 
 export function jugadaAutomatica(p: Partida, id: string): Accion {
+  if (esperandoModo(p)) return { tipo: 'modoObligado', modo: 'cerrado' };
   const visibles = dadosVisiblesPara(p, id);
   const conocidos = Object.values(visibles).reduce((s, a) => s + a.length, 0);
   const desconocidos = dadosEnMesa(p) - conocidos;
@@ -28,6 +29,11 @@ export function jugadaAutomatica(p: Partida, id: string): Accion {
     const cantidad = Math.max(mejor.cantidad, Math.min(dadosEnMesa(p), Math.round(esperado(mejor.pinta)) - 1));
     return { tipo: 'apostar', cantidad, pinta: mejor.pinta };
   }
+
+  // Con una jugada de paso real (y aún sin pasar), pasar no tiene riesgo.
+  const mios = visibles[id];
+  if (mios && jugadaPaso(mios) && !errorPasar(p, id)) return { tipo: 'pasar' };
+  if (p.paso) return !mejor || mejor.margen < 0 ? { tipo: 'dudar' } : { tipo: 'apostar', cantidad: mejor.cantidad, pinta: mejor.pinta };
 
   const puedeDudar = !errorDudar(p, id);
   const margenActual = esperado(p.apuesta.pinta) - p.apuesta.cantidad;

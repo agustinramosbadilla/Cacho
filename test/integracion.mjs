@@ -51,6 +51,7 @@ function revisarSeguridad(c) {
 /** El jugador de turno juega: abre con la mínima, o duda / sube al azar. */
 function jugarTurno(c) {
   const p = c.estado.partida, yo = p.yo;
+  if (yo.eligeModo) return c.enviar({ t: 'accion', version: p.version, accion: { tipo: 'modoObligado', modo: 'abierto' } });
   const minimos = Object.entries(yo.minimos).filter(([, v]) => v !== null);
   let accion;
   if (p.apuesta && !yo.errorDudar && (Math.random() < 0.5 || !minimos.length)) accion = { tipo: 'dudar' };

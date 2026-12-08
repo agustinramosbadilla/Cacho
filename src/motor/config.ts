@@ -1,12 +1,12 @@
 // Configuración de la partida. El primer valor de cada lista es el default.
 export const OPCIONES = {
   dadosIniciales: [5, 3, 4, 6],
-  sentido: ['horario', 'antihorario'],
+  sentido: ['eligeAbridor', 'horario', 'antihorario'],
   pasoAses: ['mitadArriba', 'mitadAbajoMas1'],
   abrirEnAses: [false, true],
   calzar: ['restringido', 'libre', 'desactivado'],
   obligado: [true, false],
-  obligadoVision: ['abierto', 'cerrado'],
+  obligadoVision: ['elige', 'abierto', 'cerrado'],
   asesComodinObligado: [false, true],
   tiempoTurno: [60, 0, 30, 90],
   alVencer: ['auto', 'saltar'],

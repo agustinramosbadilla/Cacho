@@ -1,5 +1,5 @@
 // Mensajes entre cliente y servidor (compartido por ambos lados).
-import type { Accion, Config, Vista } from '../motor';
+import type { Accion, Config, NivelBot, Vista } from '../motor';
 
 export type MsgCliente =
   | { t: 'hola'; token: string }
@@ -9,13 +9,19 @@ export type MsgCliente =
   | { t: 'config'; config: Partial<Config> }
   | { t: 'iniciar' } // también sirve como "Revancha"
   | { t: 'expulsar'; asiento: number }
-  | { t: 'accion'; version: number; accion: Accion };
+  | { t: 'accion'; version: number; accion: Accion }
+  | { t: 'emote'; e: number }
+  | { t: 'agregarBot'; asiento: number; nivel: NivelBot };
+
+/** Emotes rápidos (índice = lo que viaja por la red). */
+export const EMOTES = ['😂', '😎', '🤔', '😱', '🙄', '👏', '🔥', '🤡', '¡Dudo!', '¡Mentiroso!', '¡Nooo!', 'Bien jugado'];
 
 export interface AsientoPublico {
   id: string;
   apodo: string;
   conectado: boolean;
   ausente: boolean; // desconectado o con la app en segundo plano → juega automático
+  bot: NivelBot | null;
 }
 
 export interface EstadoSalaPublico {
@@ -35,4 +41,5 @@ export interface EstadoSalaPublico {
 export type MsgServidor =
   | EstadoSalaPublico
   | { t: 'error'; msg: string }
-  | { t: 'expulsado' };
+  | { t: 'expulsado' }
+  | { t: 'emote'; asiento: number; e: number };

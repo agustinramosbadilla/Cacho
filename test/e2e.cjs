@@ -25,8 +25,16 @@ const SHOTS = process.env.SHOTS ?? '/tmp';
   const codigo = A.url().split('/').pop();
   console.log('sala', codigo);
 
-  for (const p of [A, B, C]) {
-    if (p !== A) await p.goto(`${BASE}/sala/${codigo}`);
+  // A se sienta desde el menú de anfitrión y agrega un bot experto
+  await A.fill('.campo input', A.nombre);
+  await A.click('.asiento.vacio >> nth=0');
+  await A.click('text=Sentarme aquí');
+  await A.waitForSelector('.asiento.mio');
+  await A.click('.asiento.vacio >> nth=0');
+  await A.click('text=🤖 Experto');
+  await A.waitForSelector('.asiento:has-text("Experto")');
+  for (const p of [B, C]) {
+    await p.goto(`${BASE}/sala/${codigo}`);
     await p.fill('.campo input', p.nombre);
     await p.click('.asiento.vacio >> nth=0');
     await p.waitForSelector('.asiento.mio');
@@ -36,17 +44,27 @@ const SHOTS = process.env.SHOTS ?? '/tmp';
   await shot(A, '02-lobby-anfitrion');
   await shot(B, '03-lobby-invitado');
   await A.click('text=Iniciar partida');
+  await B.waitForSelector('.lanzamiento');
+  await B.waitForTimeout(700);
+  await shot(B, '04a-cubilete');
   for (const p of [A, B, C]) await p.waitForSelector('.controles');
+  await A.waitForTimeout(1800);
+  await A.click('[aria-label=Emotes]');
+  await A.click('.emote >> nth=0');
+  await B.waitForSelector('.burbuja');
+  await shot(B, '04b-emote');
   const jugadores = [A, B, C];
   const deTurno = async () => {
     for (const p of jugadores) if (await p.$('.controles.activo')) return p;
     return null;
   };
   let primeraJugada = true, capturas = 0;
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 600; i++) {
     if (await A.$('.ganador')) break;
+    for (const p of jugadores) { const lz = await p.$('.lanzamiento'); if (lz) await lz.click().catch(() => {}); }
     const t = await deTurno();
     if (!t) { await A.waitForTimeout(200); continue; }
+    if (await t.$('.btn.modo')) { await shot(t, '05b-obligado'); await t.click('.btn.modo >> nth=0'); continue; }
     if (primeraJugada) { await shot(t, '04-mi-turno'); await shot(jugadores.find((x) => x !== t), '05-esperando'); primeraJugada = false; }
     const hay = await t.$('.historial');
     const dudo = t.locator('.btn.dudo:not(.apagado)');

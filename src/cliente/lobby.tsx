@@ -6,12 +6,12 @@ import { guardado } from './util';
 type Opcion<K extends keyof Config> = { k: K; titulo: string; opciones: [Config[K], string][] };
 const REGLAS: Opcion<keyof Config>[] = [
   { k: 'dadosIniciales', titulo: 'Dados iniciales', opciones: [[3, '3'], [4, '4'], [5, '5'], [6, '6']] },
-  { k: 'sentido', titulo: 'Sentido de turnos', opciones: [['horario', 'Horario'], ['antihorario', 'Antihorario']] },
+  { k: 'sentido', titulo: 'Sentido de turnos', opciones: [['eligeAbridor', 'Lo elige quien abre'], ['horario', 'Horario'], ['antihorario', 'Antihorario']] },
   { k: 'pasoAses', titulo: 'Pasar a ases', opciones: [['mitadArriba', 'Mitad hacia arriba'], ['mitadAbajoMas1', 'Mitad hacia abajo + 1']] },
   { k: 'abrirEnAses', titulo: 'Abrir la ronda en ases', opciones: [[false, 'No'], [true, 'Sí']] },
   { k: 'calzar', titulo: 'Calzar', opciones: [['restringido', 'Con mitad de dados o 1 dado'], ['libre', 'Siempre'], ['desactivado', 'No']] },
   { k: 'obligado', titulo: 'Obligado', opciones: [[true, 'Sí'], [false, 'No']] },
-  { k: 'obligadoVision', titulo: 'Obligado: qué se ve', opciones: [['abierto', 'Abierto (todos menos los tuyos)'], ['cerrado', 'Cerrado (solo el obligado)']] },
+  { k: 'obligadoVision', titulo: 'Obligado: qué se ve', opciones: [['elige', 'Lo elige el obligado'], ['abierto', 'Abierto'], ['cerrado', 'Cerrado']] },
   { k: 'asesComodinObligado', titulo: 'Ases en obligado', opciones: [[false, 'No son comodines'], [true, 'Son comodines']] },
   { k: 'tiempoTurno', titulo: 'Tiempo de turno', opciones: [[0, 'Sin límite'], [30, '30 s'], [60, '60 s'], [90, '90 s']] },
   { k: 'alVencer', titulo: 'Al vencer el turno', opciones: [['auto', 'Abre mínima o duda'], ['saltar', 'Salta al siguiente']] },
@@ -40,6 +40,8 @@ export function Reglas({ config, editar }: { config: Config; editar?: (c: Partia
       ))}
       <p class="peq nota">
         Pintas: as (1, comodín), tonto, tren, cuadra, quina, sexto. Salir de ases: el doble + 1.
+        Pasar: con 5 dados, una vez por ronda; es verdadero con todos iguales, todos distintos o full.
+        Si lo dudan se revela la mesa. Obligado abierto: ves todos menos los tuyos; cerrado: solo el obligado ve su dado.
         Si un jugador se va de la app, juega automático a los 10 s.
       </p>
     </div>
@@ -75,7 +77,7 @@ export function Lobby({ e, enviar }: { e: EstadoSalaPublico; enviar: (m: MsgClie
       </label>
       <p class="peq">
         {e.yo.asiento === null ? 'Toca un asiento libre de la mesa para sentarte.' : 'Para cambiarte, toca otro asiento libre.'}
-        {host && ' Como anfitrión, toca a un jugador para expulsarlo.'}
+        {host && ' Como anfitrión: toca un asiento libre para agregar un bot, o a un jugador para sacarlo.'}
       </p>
       {e.yo.asiento !== null && <button class="btn enlace" onClick={() => enviar({ t: 'pararse' })}>Levantarme de la mesa</button>}
 

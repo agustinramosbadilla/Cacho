@@ -8,6 +8,7 @@ export function useSala(codigo: string) {
   const [conectado, setConectado] = useState(false);
   const [error, setError] = useState<{ msg: string; n: number } | null>(null);
   const [expulsado, setExpulsado] = useState(false);
+  const [emotes, setEmotes] = useState<Record<number, { e: number; n: number }>>({});
   const ws = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -31,6 +32,11 @@ export function useSala(codigo: string) {
         if (m.t === 'estado') setEstado(m);
         else if (m.t === 'error') setError((x) => ({ msg: m.msg, n: (x?.n ?? 0) + 1 }));
         else if (m.t === 'expulsado') { setExpulsado(true); fin = true; }
+        else if (m.t === 'emote') {
+          const n = Date.now();
+          setEmotes((x) => ({ ...x, [m.asiento]: { e: m.e, n } }));
+          setTimeout(() => setEmotes((x) => (x[m.asiento]?.n === n ? (({ [m.asiento]: _, ...r }) => r)(x) : x)), 3000);
+        }
       };
       s.onclose = () => {
         if (ws.current !== s) return;
@@ -79,5 +85,5 @@ export function useSala(codigo: string) {
     else setError((x) => ({ msg: 'Sin conexión, reconectando…', n: (x?.n ?? 0) + 1 }));
   }, []);
 
-  return { estado, conectado, error, expulsado, enviar };
+  return { estado, conectado, error, expulsado, emotes, enviar };
 }
