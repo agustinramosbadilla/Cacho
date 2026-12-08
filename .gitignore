@@ -2,3 +2,4 @@ node_modules
 .wrangler
 dist
 src/servidor/estaticos.ts
+*.zip
