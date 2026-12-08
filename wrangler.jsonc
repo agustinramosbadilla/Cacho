@@ -3,11 +3,8 @@
   "name": "cacho",
   "main": "src/servidor/worker.ts",
   "compatibility_date": "2026-11-01",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/ws/*"]
-  },
+  "workers_dev": true,
+  "preview_urls": false,
   "durable_objects": {
     "bindings": [{ "name": "SALAS", "class_name": "Sala" }]
   },

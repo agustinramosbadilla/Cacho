@@ -4,10 +4,10 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/servidor",
-    "build": "vite build",
-    "dev": "vite build && wrangler dev",
-    "deploy": "vite build && wrangler deploy"
+    "typecheck": "npm run build --silent && tsc --noEmit && tsc --noEmit -p src/servidor",
+    "build": "vite build && node scripts/empaquetar.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261207.1",

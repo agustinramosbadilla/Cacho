@@ -1,7 +1,7 @@
 # Publicar y republicar Cacho
 
-La app es un solo Worker de Cloudflare: sirve la página y las salas (Durable Objects).
-Todo cabe en el plan gratuito. El link queda como `https://cacho.<tu-subdominio>.workers.dev`.
+La app es un solo Worker de Cloudflare: sirve la página (incrustada en el Worker) y las salas (Durable Objects).
+Todo cabe en el plan gratuito. Link actual: **https://cacho.agustinramosbadilla.workers.dev** (cuenta `8152bf5e…`).
 
 ## 1. Reclamar el deploy temporal (una sola vez, antes de 60 min)
 
@@ -35,7 +35,8 @@ npm run deploy          # compila la UI y publica
 2. Plantilla **Edit Cloudflare Workers** → **Use template** → **Continue to summary** → **Create Token**.
 3. Copia el token (se muestra una sola vez). **No lo pegues en el chat**: cuando Claude lo pida,
    aparecerá un formulario seguro para guardarlo.
-4. Claude publica con `CLOUDFLARE_API_TOKEN` + `npm run deploy`.
+4. Claude publica con `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=8152bf5e708d61670eff45e9afaaf2f7 npm run deploy`
+   (el token real lo pone el proxy del entorno; ya está guardado en tu entorno Default).
 
 ## 3. Comprobar que quedó bien
 - Abre el link en el celular, crea una sala y entra desde otro teléfono.
